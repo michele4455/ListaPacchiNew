@@ -4790,6 +4790,109 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 });
+
+let listaTemporaneaRitiro = [];
+let ticketsAperti = [];
+
+function inizializzaSincronizzazioneTickets() {
+    db.ref('tickets').on('value', (snapshot) => {
+        const dati = snapshot.val() || {};
+        ticketsAperti = Object.keys(dati)
+            .map(key => ({ firebaseKey: key, ...dati[key] }))
+            .filter(t => !t.chiuso)
+            .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+        renderTicketsAttivi();
+    });
+}
+
+function apriTicketModal() {
+    document.getElementById('ticketTrkInput').value = '';
+    document.getElementById('ticketTelInput').value = '';
+    document.getElementById('ticketMotivoInput').value = '';
+    document.getElementById('ticketModal').style.display = 'flex';
+    setTimeout(() => document.getElementById('ticketTrkInput').focus(), 100);
+}
+
+function chiudiTicketModal() {
+    document.getElementById('ticketModal').style.display = 'none';
+}
+
+function creaNuovoTicket() {
+    const trk = document.getElementById('ticketTrkInput').value.trim().toUpperCase();
+    const telefono = document.getElementById('ticketTelInput').value.trim();
+    const motivazione = document.getElementById('ticketMotivoInput').value.trim();
+
+    if (!trk || !telefono || !motivazione) {
+        showAlert("Compila tutti i campi (Codice di tracciamento, Telefono e Motivazione)!");
+        return;
+    }
+
+    const nuovoTicket = {
+        trk: trk,
+        telefono: telefono,
+        motivazione: motivazione,
+        dataApertura: new Date().toLocaleDateString('it-IT') + " " + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        timestamp: Date.now(),
+        chiuso: false
+    };
+
+    db.ref('tickets').push(nuovoTicket, (err) => {
+        if (!err) {
+            chiudiTicketModal();
+        } else {
+            showAlert("Errore nel salvataggio del ticket: " + err.message);
+        }
+    });
+}
+
+function renderTicketsAttivi() {
+    const box = document.getElementById('boxTicketsAttivi');
+    const container = document.getElementById('listaTicketsAttiviContainer');
+    const badgeTop = document.getElementById('ticketTopBadge');
+    const conteggioTesto = document.getElementById('conteggioTicketsTesto');
+
+    if (badgeTop) {
+        badgeTop.innerText = ticketsAperti.length;
+        badgeTop.style.display = ticketsAperti.length > 0 ? 'inline-block' : 'none';
+    }
+
+    if (!box || !container) return;
+
+    if (ticketsAperti.length === 0) {
+        box.style.display = 'none';
+        container.innerHTML = '';
+        return;
+    }
+
+    box.style.display = 'block';
+    if (conteggioTesto) conteggioTesto.innerText = `${ticketsAperti.length} in corso`;
+
+    container.innerHTML = ticketsAperti.map(t => {
+        const telCifre = (t.telefono || '').replace(/\D/g, '');
+        const telWa = (!telCifre.startsWith('39') && telCifre.length <= 10) ? '39' + telCifre : telCifre;
+        return `
+            <div class="ticket-card-item">
+                <div style="text-align:left; flex:1;">
+                    <div style="font-weight:bold; color:var(--primary); font-size:0.95rem;">
+                        🔍 TRK: <span class="highlight-trk" onclick="copiaTracking('${t.trk}')">${t.trk}</span>
+                        <span style="font-weight:normal; color:#555; font-size:0.85rem; margin-left:8px;">
+                            • 📞 <a href="https://api.whatsapp.com/send?phone=${telWa}" target="_blank" style="color:var(--primary); font-weight:bold; text-decoration:none;">${t.telefono}</a>
+                        </span>
+                    </div>
+                    <div style="margin-top:4px; color:#222; font-size:0.9rem;">📝 <b>Motivo:</b> ${t.motivazione}</div>
+                    <small style="color:#777;">📅 Aperto il: ${t.dataApertura || '-'}</small>
+                </div>
+                <button type="button" onclick="chiudiTicketDefinitivo('${t.firebaseKey}')" style="background:var(--success); color:white; border:none; padding:8px 12px; border-radius:8px; font-weight:bold; cursor:pointer; white-space:nowrap;">✓ CHIUDI TICKET</button>
+            </div>
+        `;
+    }).join('');
+}
+
+function chiudiTicketDefinitivo(firebaseKey) {
+    if (confirm("Confermi di voler chiudere questo ticket? Scomparirà dall'elenco.")) {
+        db.ref('tickets/' + firebaseKey).remove();
+    }
+}
     
 </script>
     <button id="bellBtn" class="alert-bell-btn" onclick="apriStoricoAlert()" title="Storico Avvisi" style="display: none;">
