@@ -4479,7 +4479,7 @@ function copiaTestoWhatsapp() {
 }
 
 function inviaWhatsappRapidoNoPudo(id) {
-    const paccoTarget = pacchi.find(x => x.id === id);
+    const paccoTarget = pacchi.find(x => String(x.id) === String(id));
     if (!paccoTarget) return;
 
     if (!paccoTarget.otpCodice) {
@@ -4487,7 +4487,51 @@ function inviaWhatsappRapidoNoPudo(id) {
     }
     otpGenerato = paccoTarget.otpCodice;
 
-    const messaggioWA = costruisciMessaggioOTP(paccoTarget, paccoTarget.otpCodice);
+    const corrierePacco = paccoTarget.corriere || 'Corriere';
+    const trackingPacco = paccoTarget.codiceTracciabilita || 'N/D';
+    const intestatarioPacco = `${(paccoTarget.cognome || '').toUpperCase()} ${(paccoTarget.nome || '').toUpperCase()}`.trim() || 'Cliente';
+    const dataArrivoPacco = paccoTarget.dataTestoInserimento || 'N/D';
+    const isNoPudoObbligatorio = corrierePacco === 'Corrieri No Pudo';
+
+    let messaggioWA = `📦 *CENTRO POST@ ANACLERIO*\n\n` +
+`👤 Intestatario: *${intestatarioPacco}*\n` +
+`📦 Corriere: *${corrierePacco}*\n` +
+`🏷️ Tracking: *${trackingPacco}*\n` +
+`📅 Arrivato il: *${dataArrivoPacco}*\n\n` +
+`🔐 *CODICE OTP PER IL RITIRO*\n` +
+`Codice a 6 cifre:\n` +
+`👉 *[ ${otpGenerato} ]*`;
+
+    if (isNoPudoObbligatorio) {
+        messaggioWA += `\n\n⚠️ *ATTENZIONE: CODICE OTP OBBLIGATORIO AL RITIRO*\n` +
+`----------------------------------------\n` +
+`ℹ️ *NOTA:* Per i pacchi extra (*iMile, Paack, Amazon NON Hub, InPost NO PUDO*), è previsto un contributo di gestione di *€ 0,50*.`;
+    }
+
+    const inviaConNumero = (telRaw) => {
+        const cifre = (telRaw || '').replace(/\D/g, '');
+        if (!cifre) return;
+
+        let numeroCompleto = cifre;
+        if (!numeroCompleto.startsWith('39') && numeroCompleto.length <= 10) {
+            numeroCompleto = '39' + numeroCompleto;
+        }
+
+        const keyAnag = `${(paccoTarget.cognome || '').toUpperCase()}_${(paccoTarget.nome || '').toUpperCase()}`;
+        if (anagraficaClienti[keyAnag]) {
+            anagraficaClienti[keyAnag].telefono = cifre;
+            salvaAnagrafica();
+        }
+
+        paccoTarget.otpTelefono = cifre;
+        paccoTarget.otpMessaggio = messaggioWA;
+        paccoTarget.otpInviato = true;
+        salva();
+
+        const urlWhatsapp = `https://api.whatsapp.com/send?phone=${numeroCompleto}&text=${encodeURIComponent(messaggioWA)}`;
+        window.open(urlWhatsapp, '_blank');
+    };
+
     const keyAnag = `${(paccoTarget.cognome || '').toUpperCase()}_${(paccoTarget.nome || '').toUpperCase()}`;
     const telAnag = (anagraficaClienti[keyAnag] && anagraficaClienti[keyAnag].telefono && anagraficaClienti[keyAnag].telefono !== '-')
         ? anagraficaClienti[keyAnag].telefono
@@ -4495,12 +4539,60 @@ function inviaWhatsappRapidoNoPudo(id) {
     const telSalvato = (paccoTarget.otpTelefono && paccoTarget.otpTelefono !== '-') ? paccoTarget.otpTelefono : telAnag;
 
     if (telSalvato) {
-        apriWhatsappConNumero(telSalvato, messaggioWA, paccoTarget);
-    } else {
-        chiediNumeroPopupWhatsapp((nuovoTel) => {
-            apriWhatsappConNumero(nuovoTel, messaggioWA, paccoTarget);
-        });
+        inviaConNumero(telSalvato);
+        return;
     }
+
+    const modal = document.getElementById('beautifyAlert');
+    const titolo = document.getElementById('alertTitle');
+    const msg = document.getElementById('alertMsg');
+    const content = modal.querySelector('.modal-content');
+    const btnOkStandard = content.querySelector('.modal-btn');
+
+    titolo.innerText = "NUMERO WHATSAPP MANCANTE";
+    titolo.style.color = "var(--primary)";
+    msg.innerHTML = `Inserisci il numero di telefono del cliente per inviare il messaggio su WhatsApp:<br><input type="tel" id="popupInputTelefonoWA" placeholder="Es. 3331234567" style="margin-top:12px; width:100%; padding:10px; border:2px solid var(--primary); border-radius:8px; text-align:center; font-weight:bold;">`;
+
+    if (btnOkStandard) btnOkStandard.style.display = 'none';
+    if (document.getElementById('boxPopupTelefonoWA')) document.getElementById('boxPopupTelefonoWA').remove();
+
+    const boxAzioni = document.createElement('div');
+    boxAzioni.id = 'boxPopupTelefonoWA';
+    boxAzioni.style = "display:flex; gap:10px; margin-top:15px;";
+
+    const btnAnnulla = document.createElement('button');
+    btnAnnulla.className = "modal-btn";
+    btnAnnulla.style.background = "#e0e0e0";
+    btnAnnulla.style.color = "#333";
+    btnAnnulla.innerText = "ANNULLA";
+    btnAnnulla.onclick = () => {
+        modal.style.display = 'none';
+        boxAzioni.remove();
+        if (btnOkStandard) btnOkStandard.style.display = 'block';
+    };
+
+    const btnInvia = document.createElement('button');
+    btnInvia.className = "modal-btn";
+    btnInvia.style.background = "#25d366";
+    btnInvia.style.color = "white";
+    btnInvia.innerText = "INVIA WHATSAPP";
+    btnInvia.onclick = () => {
+        const valTel = (document.getElementById('popupInputTelefonoWA').value || '').trim();
+        if (!valTel) return;
+        modal.style.display = 'none';
+        boxAzioni.remove();
+        if (btnOkStandard) btnOkStandard.style.display = 'block';
+        inviaConNumero(valTel);
+    };
+
+    boxAzioni.appendChild(btnAnnulla);
+    boxAzioni.appendChild(btnInvia);
+    content.appendChild(boxAzioni);
+    modal.style.display = 'flex';
+    setTimeout(() => {
+        const inp = document.getElementById('popupInputTelefonoWA');
+        if (inp) inp.focus();
+    }, 100);
 }
 
 function resetCampiInputOtp() {
