@@ -2230,10 +2230,16 @@ function generateHtml(p) {
     let keyAnagrafica = `${p.cognome.toUpperCase()}_${p.nome.toUpperCase()}`;
     let telContatto = (anagraficaClienti[keyAnagrafica] && anagraficaClienti[keyAnagrafica].telefono && anagraficaClienti[keyAnagrafica].telefono !== '-') ? ` • 📞 Tel: ${anagraficaClienti[keyAnagrafica].telefono}` : '';
 
+    const btnWhatsappNoPudo = (!p.ritirato && p.corriere === 'Corrieri No Pudo')
+        ? `<button type="button" onclick="inviaWhatsappRapidoNoPudo(${p.id})" style="background:#25d366; color:white; border:none; padding:10px 12px; border-radius:8px; font-weight:bold; cursor:pointer; margin-right:6px; font-size:1rem;" title="Invia OTP su WhatsApp">📲</button>`
+        : '';
+
     const azione = p.ritirato ? `<button class="btn-ripristina" onclick="ripristinaPacco(${p.id})">RIPRISTINA</button>` : `
+          ${btnWhatsappNoPudo}
           <button class="ritira-btn" onclick="handleRitira(${p.id})">RITIRA</button>
           <button class="edit-dots" onclick="apriModifica(${p.id})">✏️</button>
         `;
+    
     return `<div class="pacco ${p.ritirato ? (p.isScaduto ? 'scaduto' : 'ritirato') : ''}">
         <div style="flex-grow:1; display: flex; align-items: center;">
             ${emojiIcona}
@@ -2461,15 +2467,23 @@ function handleRitira(id, forzaScaduto = false, usaCarrello = false) {
             }
         }
 
-        // Se il pacco ha già un OTP generato e salvato in precedenza, lo recupera e lo rende attivo
+        // Se il pacco ha già un OTP generato/inviato, apre già la sezione e il box delle 6 cifre
         if (pRef.otpCodice) {
             otpGenerato = pRef.otpCodice;
-            if (pRef.otpTelefono && inputTel && !inputTel.value) {
+            otpStatoVerifica = "in_attesa";
+            if (pRef.otpTelefono && inputTel) {
                 inputTel.value = pRef.otpTelefono;
             }
+            document.getElementById('sezioneOtp').style.display = 'block';
+            document.getElementById('frecciaOtp').innerText = '▲';
+            document.getElementById('boxInputOtp').style.display = 'block';
+            if (pRef.otpMessaggio) {
+                document.getElementById('testoWhatsapp').value = pRef.otpMessaggio;
+                document.getElementById('boxMessaggioWhatsapp').style.display = 'block';
+            }
+            resetCampiInputOtp();
         }
     }
-
     const updatePudoBox = () => {
         const selectedIds = Array.from(document.querySelectorAll('.chk-multi-ritiro:checked')).map(cb => parseInt(cb.dataset.id));
         const selectedCheckboxes = Array.from(document.querySelectorAll('.chk-multi-ritiro:checked'));
@@ -4365,30 +4379,26 @@ function abilitaModificaNumeroTemporaneo() {
 function generaEInviaOTP() {
     const elTel = document.getElementById('otpTelefono');
     const telInput = elTel ? elTel.value.trim() : '';
-    
+
+    const selectedIds = Array.from(document.querySelectorAll('.chk-multi-ritiro:checked')).map(cb => parseInt(cb.dataset.id));
+    let paccoTarget = pacchi.find(x => x.id === selectedIds[0]) || null;
+
     if (!telInput) {
-        showAlert("Inserisci o verifica il numero di telefono del cliente.");
+        chiediNumeroPopupWhatsapp((nuovoTel) => {
+            if (elTel) elTel.value = nuovoTel;
+            generaEInviaOTP();
+        });
         return;
     }
 
-    const selectedIds = Array.from(document.querySelectorAll('.chk-multi-ritiro:checked')).map(cb => parseInt(cb.dataset.id));
-    if (selectedIds.length > 0) {
-        let primoPacco = pacchi.find(x => x.id === selectedIds[0]);
-        if (primoPacco) {
-            let keyAnag = `${primoPacco.cognome.toUpperCase()}_${primoPacco.nome.toUpperCase()}`;
-            if (anagraficaClienti[keyAnag]) {
-                anagraficaClienti[keyAnag].telefono = telInput;
-                salvaAnagrafica();
-            }
-        }
-    }
-
-    let paccoTarget = pacchi.find(x => x.id === selectedIds[0]);
     if (paccoTarget) {
+        let keyAnag = `${paccoTarget.cognome.toUpperCase()}_${paccoTarget.nome.toUpperCase()}`;
+        if (anagraficaClienti[keyAnag]) {
+            anagraficaClienti[keyAnag].telefono = telInput;
+            salvaAnagrafica();
+        }
         if (!paccoTarget.otpCodice) {
             paccoTarget.otpCodice = Math.floor(100000 + Math.random() * 900000).toString();
-            paccoTarget.otpTelefono = telInput;
-            salva(); 
         }
         otpGenerato = paccoTarget.otpCodice;
     } else {
@@ -4397,29 +4407,34 @@ function generaEInviaOTP() {
 
     otpStatoVerifica = "in_attesa";
 
-    // Dati aggiuntivi del pacco
     const corrierePacco = paccoTarget && paccoTarget.corriere ? paccoTarget.corriere : 'Corriere';
     const trackingPacco = paccoTarget && paccoTarget.codiceTracciabilita ? paccoTarget.codiceTracciabilita : 'N/D';
     const intestatarioPacco = paccoTarget ? `${paccoTarget.cognome.toUpperCase()} ${paccoTarget.nome.toUpperCase()}` : 'Cliente';
     const dataArrivoPacco = paccoTarget && paccoTarget.dataTestoInserimento ? paccoTarget.dataTestoInserimento : 'N/D';
+    const isNoPudoObbligatorio = corrierePacco === 'Corrieri No Pudo';
 
-    // 📩 MESSAGGIO WHATSAPP AGGIORNATO (Intestatario, Data e Obbligatorietà OTP)
-    const messaggioWA = `📦 *CENTRO POST@ ANACLERIO*\n\n` +
+    let messaggioWA = `📦 *CENTRO POST@ ANACLERIO*\n\n` +
 `👤 Intestatario: *${intestatarioPacco}*\n` +
 `📦 Corriere: *${corrierePacco}*\n` +
 `🏷️ Tracking: *${trackingPacco}*\n` +
 `📅 Arrivato il: *${dataArrivoPacco}*\n\n` +
-`⚠️ *ATTENZIONE: CODICE OTP OBBLIGATORIO AL RITIRO*\n` +
-`Il seguente codice a 6 cifre è *obbligatorio* per procedere al ritiro del pacco in sede:\n` +
-`👉 *[ ${otpGenerato} ]*\n\n` +
+`🔐 *CODICE OTP PER IL RITIRO*\n` +
+`Codice a 6 cifre:\n` +
+`👉 *[ ${otpGenerato} ]*`;
+
+    if (isNoPudoObbligatorio) {
+        messaggioWA += `\n\n⚠️ *ATTENZIONE: CODICE OTP OBBLIGATORIO AL RITIRO*\n` +
 `----------------------------------------\n` +
 `ℹ️ *NOTA:* Per i pacchi extra (*iMile, Paack, Amazon NON Hub, InPost NO PUDO*), è previsto un contributo di gestione di *€ 0,50*.`;
-    
+    }
+
     document.getElementById('testoWhatsapp').value = messaggioWA;
     document.getElementById('boxMessaggioWhatsapp').style.display = 'block';
     document.getElementById('boxInputOtp').style.display = 'block';
     resetCampiInputOtp();
-    
+
+    apriWhatsappConNumero(telInput, messaggioWA, paccoTarget);
+
     const feedbackEl = document.getElementById('otpFeedback');
     if (feedbackEl) {
         feedbackEl.innerText = "Codice OTP pronto e salvato per questo pacco!";
