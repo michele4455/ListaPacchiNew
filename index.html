@@ -929,6 +929,73 @@
     text-transform: uppercase;
     letter-spacing: 2px;
 }
+    .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ticket-top-btn {
+    background-color: var(--white);
+    color: var(--primary);
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    border: 2px solid var(--accent);
+    cursor: pointer;
+    font-weight: bold;
+    text-transform: uppercase;
+    transition: background 0.2s;
+    position: relative;
+}
+
+.ticket-top-btn:hover {
+    background-color: var(--accent);
+}
+
+.ticket-badge-count {
+    background: var(--warning);
+    color: white;
+    border-radius: 50%;
+    padding: 2px 6px;
+    font-size: 0.75rem;
+    margin-left: 5px;
+}
+
+#ticketModal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0; top: 0;
+    width: 100%; height: 100%;
+    background: rgba(0,0,0,0.8);
+    align-items: center;
+    justify-content: center;
+    overflow-y: auto;
+    padding: 20px 0;
+}
+
+.tickets-attivi-box {
+    background: #fff9db;
+    border: 2px solid #fab005;
+    border-radius: 12px;
+    padding: 15px;
+    margin-bottom: 20px;
+    display: none;
+}
+
+.ticket-card-item {
+    background: white;
+    border-left: 6px solid var(--warning);
+    border-radius: 8px;
+    padding: 12px 15px;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.06);
+}
         
     </style>
     <script>
@@ -1007,6 +1074,28 @@
         <div style="display:flex; gap:10px;">
             <button onclick="document.getElementById('reportModal').style.display='none'" class="modal-btn" style="background:#e0e0e0; color:#333;">ANNULLA</button>
             <button onclick="generaReport()" class="modal-btn" style="background:var(--primary); color:var(--accent);">GENERA E STAMPA</button>
+        </div>
+    </div>
+</div>
+<div id="ticketModal">
+    <div class="modal-content" style="max-width: 480px; text-align: left;">
+        <h3 style="color:var(--primary); margin:0 0 15px 0; text-align:center;">🎫 Apertura Nuovo Ticket</h3>
+        
+        <label style="font-size:0.85rem; font-weight:bold; color:var(--primary);">Codice di Tracciamento (TRK):</label>
+        <div class="input-with-icon" style="margin-top:5px; margin-bottom:12px;">
+            <input type="text" id="ticketTrkInput" placeholder="Inserisci o scansiona TRK" style="text-transform:uppercase;">
+            <span class="scanner-trigger" onclick="startScanner('ticketTrkInput')">📸</span>
+        </div>
+
+        <label style="font-size:0.85rem; font-weight:bold; color:var(--primary);">Numero di Telefono Cliente:</label>
+        <input type="tel" id="ticketTelInput" placeholder="Es. 3331234567" style="margin-top:5px; margin-bottom:12px;">
+
+        <label style="font-size:0.85rem; font-weight:bold; color:var(--primary);">Motivazione Ticket:</label>
+        <textarea id="ticketMotivoInput" rows="3" placeholder="Descrivi il problema o la richiesta..." style="width:100%; margin-top:5px; margin-bottom:18px; padding:12px; border-radius:10px; border:2px solid var(--border-color); font-family:inherit; box-sizing:border-box;"></textarea>
+
+        <div style="display:flex; gap:10px;">
+            <button type="button" onclick="chiudiTicketModal()" class="modal-btn" style="background:#e0e0e0; color:#333;">ANNULLA</button>
+            <button type="button" onclick="creaNuovoTicket()" class="modal-btn" style="background:var(--primary); color:var(--accent);">CREA TICKET</button>
         </div>
     </div>
 </div>
@@ -1312,14 +1401,18 @@
 <div id="mainPage" style="display:none;">
     <div class="app-header">
         <div class="header-actions">
-            <button class="menu-toggle-btn" onclick="toggleMenuTendina(event)">Menu ☰</button>
-            <div id="menuTendina" class="dropdown-menu">
-                <button class="admin-btn" onclick="richiediAccessoAdmin(); chiudiMenuTendina();">AREA AMMINISTRATORE</button>
-                <button class="inventario-btn" onclick="apriInventarioModal(); chiudiMenuTendina();">INVENTARIO</button>
-                <button class="anagrafica-btn" onclick="apriAnagraficaModal(); chiudiMenuTendina();">ANAGRAFICA CLIENTI</button>
-                <button class="report-btn" onclick="document.getElementById('reportModal').style.display='flex'; chiudiMenuTendina();">REPORT</button>
-                <button class="logout-btn" onclick="logout(); chiudiMenuTendina();">LOGOUT</button>
+            <button type="button" class="ticket-top-btn" onclick="apriTicketModal()">🎫 TICKET<span id="ticketTopBadge" class="ticket-badge-count" style="display:none;">0</span></button>
+            <div style="position: relative;">
+                <button class="menu-toggle-btn" onclick="toggleMenuTendina(event)">Menu ☰</button>
+                <div id="menuTendina" class="dropdown-menu">
+                    <button class="admin-btn" onclick="richiediAccessoAdmin(); chiudiMenuTendina();">AREA AMMINISTRATORE</button>
+                    <button class="inventario-btn" onclick="apriInventarioModal(); chiudiMenuTendina();">INVENTARIO</button>
+                    <button class="anagrafica-btn" onclick="apriAnagraficaModal(); chiudiMenuTendina();">ANAGRAFICA CLIENTI</button>
+                    <button class="report-btn" onclick="document.getElementById('reportModal').style.display='flex'; chiudiMenuTendina();">REPORT</button>
+                    <button class="logout-btn" onclick="logout(); chiudiMenuTendina();">LOGOUT</button>
+                </div>
             </div>
+        </div>
         </div>
         <div class="header-content">
             <img src="https://i.postimg.cc/G3y2rJB3/279906960-144981891431476-7263855552537817887-n-high.webp">
@@ -1946,6 +2039,7 @@ firebase.auth().onAuthStateChanged((user) => {
         if ("Notification" in window && Notification.permission === "default") {
             Notification.requestPermission();
         }
+        inizializzaSincronizzazioneTickets();
         
         resetInattivita();
         
