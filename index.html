@@ -2231,7 +2231,7 @@ function generateHtml(p) {
     let telContatto = (anagraficaClienti[keyAnagrafica] && anagraficaClienti[keyAnagrafica].telefono && anagraficaClienti[keyAnagrafica].telefono !== '-') ? ` • 📞 Tel: ${anagraficaClienti[keyAnagrafica].telefono}` : '';
 
     const btnWhatsappNoPudo = (!p.ritirato && p.corriere === 'Corrieri No Pudo')
-        ? `<button type="button" onclick="inviaWhatsappRapidoNoPudo(${p.id})" style="background:#25d366; color:white; border:none; padding:10px 12px; border-radius:8px; font-weight:bold; cursor:pointer; margin-right:6px; font-size:1rem;" title="Invia OTP su WhatsApp">📲</button>`
+        ? `<button type="button" onclick="inviaWhatsappRapidoNoPudo(${p.id})" style="background:#25d366; color:white; border:none; padding:10px 12px; border-radius:8px; font-weight:bold; cursor:pointer; margin-right:6px; font-size:1rem;" title="Invia OTP su WhatsApp">📤</button>`
         : '';
 
     const azione = p.ritirato ? `<button class="btn-ripristina" onclick="ripristinaPacco(${p.id})">RIPRISTINA</button>` : `
@@ -4476,6 +4476,31 @@ function copiaTestoWhatsapp() {
     // Apre l'API di WhatsApp con il testo formattato
     const urlWhatsapp = `https://api.whatsapp.com/send?phone=${numeroCompleto}&text=${testoCodificato}`;
     window.open(urlWhatsapp, '_blank');
+}
+
+function inviaWhatsappRapidoNoPudo(id) {
+    const paccoTarget = pacchi.find(x => x.id === id);
+    if (!paccoTarget) return;
+
+    if (!paccoTarget.otpCodice) {
+        paccoTarget.otpCodice = Math.floor(100000 + Math.random() * 900000).toString();
+    }
+    otpGenerato = paccoTarget.otpCodice;
+
+    const messaggioWA = costruisciMessaggioOTP(paccoTarget, paccoTarget.otpCodice);
+    const keyAnag = `${(paccoTarget.cognome || '').toUpperCase()}_${(paccoTarget.nome || '').toUpperCase()}`;
+    const telAnag = (anagraficaClienti[keyAnag] && anagraficaClienti[keyAnag].telefono && anagraficaClienti[keyAnag].telefono !== '-')
+        ? anagraficaClienti[keyAnag].telefono
+        : '';
+    const telSalvato = (paccoTarget.otpTelefono && paccoTarget.otpTelefono !== '-') ? paccoTarget.otpTelefono : telAnag;
+
+    if (telSalvato) {
+        apriWhatsappConNumero(telSalvato, messaggioWA, paccoTarget);
+    } else {
+        chiediNumeroPopupWhatsapp((nuovoTel) => {
+            apriWhatsappConNumero(nuovoTel, messaggioWA, paccoTarget);
+        });
+    }
 }
 
 function resetCampiInputOtp() {
