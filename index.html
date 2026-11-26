@@ -2230,8 +2230,9 @@ function generateHtml(p) {
     let keyAnagrafica = `${p.cognome.toUpperCase()}_${p.nome.toUpperCase()}`;
     let telContatto = (anagraficaClienti[keyAnagrafica] && anagraficaClienti[keyAnagrafica].telefono && anagraficaClienti[keyAnagrafica].telefono !== '-') ? ` • 📞 Tel: ${anagraficaClienti[keyAnagrafica].telefono}` : '';
 
+    const isOtpGiaInviato = Boolean(p.otpInviato);
     const btnWhatsappNoPudo = (!p.ritirato && p.corriere === 'Corrieri No Pudo')
-        ? `<button type="button" onclick="inviaWhatsappRapidoNoPudo(${p.id})" style="background:#25d366; color:white; border:none; padding:10px 12px; border-radius:8px; font-weight:bold; cursor:pointer; margin-right:6px; font-size:1rem;" title="Invia OTP su WhatsApp">📤</button>`
+        ? `<button type="button" onclick="inviaWhatsappRapidoNoPudo(${p.id})" style="background:${isOtpGiaInviato ? '#25d366' : 'var(--accent)'}; color:${isOtpGiaInviato ? 'white' : 'var(--primary)'}; border:${isOtpGiaInviato ? 'none' : '2px solid var(--primary)'}; padding:10px 12px; border-radius:8px; font-weight:bold; cursor:pointer; margin-right:6px; font-size:1rem;" title="${isOtpGiaInviato ? 'OTP già inviato su WhatsApp' : 'Invia OTP su WhatsApp'}">📨</button>`
         : '';
 
     const azione = p.ritirato ? `<button class="btn-ripristina" onclick="ripristinaPacco(${p.id})">RIPRISTINA</button>` : `
